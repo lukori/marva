@@ -1,0 +1,189 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Marva — Plant sound emitter</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#eff1e8;color:#23342a;font:15px Arial,sans-serif;max-width:1700px;--line:#bbc4b6;--green:#52794a;--ink:#23342a;padding:0 4vw;display:flex;flex-direction:column;min-height:100svh}
+header,footer,.row,button,.status,label{display:flex;align-items:center;gap:14px}header,footer{height:88px}header{border-bottom:1px solid var(--line)}strong{font-size:34px;letter-spacing:-2px;font-weight:500}header span{border-left:1px solid var(--line);padding:4px 18px;margin-left:6px;color:#536253}
+.status{margin-left:auto;gap:9px}small,.status,output,time,summary,.ends,figcaption{font:12px 'SFMono-Regular',Menlo,monospace}small,figcaption{letter-spacing:1.6px;text-transform:uppercase;font-size:11px}i{width:8px;height:8px;background:#69944e;border-radius:50%;box-shadow:0 0 0 4px #7495561a}
+button{background:none;color:inherit;cursor:pointer;border:1px solid #aab6a6;font:inherit;padding:10px 16px;border-radius:40px;justify-content:center;gap:8px}button:hover{background:#dee6d6}button svg,label svg{width:19px;height:19px}.circle{width:32px;height:32px;padding:0;margin-left:10px}
+main{display:grid;grid-template-columns:21% 58% 21%;align-items:center;flex:1;position:relative;padding:25px 0}
+aside{max-width:290px}aside:last-child{justify-self:end;width:100%}
+.row,label{justify-content:space-between}h2{font-weight:500;font-size:21px;letter-spacing:-.7px;margin:0}aside>.row:first-child{border-bottom:1px solid var(--line);padding-bottom:17px}small,.ends,figcaption{color:#637361}
+#value{font-size:clamp(54px,5.5vw,88px);letter-spacing:-.07em;font-weight:400}big{font-size:30px;color:var(--green);margin-left:6px}.reading{margin:20px 0 8px}
+canvas{width:100%;display:block}#chart{height:83px}.ends{display:flex;justify-content:space-between;font-size:11px;margin-top:7px}
+input{appearance:none;display:block;width:100%;height:24px;margin:11px 0;background:linear-gradient(to right,var(--green) var(--p),var(--line) var(--p)) center/100% 2px no-repeat;cursor:pointer}input::-webkit-slider-thumb{appearance:none;background:var(--green);width:14px;height:14px;border-radius:50%}input::-moz-range-thumb{background:var(--green);border:none;border-radius:50%}
+label{margin-top:26px;gap:9px}output{margin-left:auto;color:var(--green)}#reset{border:none;padding:0 5px;height:24px}
+figure{margin:0;position:relative;text-align:center}#plant{width:100%;height:clamp(388px,calc(100svh - 307px),810px);display:block;background:radial-gradient(#73856c40 .7px,transparent .9px) center/19px 19px;mask-image:radial-gradient(ellipse closest-side,#000 81%,transparent 145%)}figcaption{margin-top:8px}
+footer{border-top:1px solid var(--line);height:100px;gap:22px}#play{background:var(--ink);color:white;width:60px;height:60px;border:none;flex:none}#play:hover{background:var(--green)}#play svg{width:24px;height:24px}time{display:block;margin-top:6px;color:#657462}#wave{width:0;flex:1;height:60px;margin:0 3vw}#vol{width:125px}#mute{padding:4px;border:none}dialog{background:#eff1e8;color:inherit;border:1px solid var(--line);max-width:min(440px,90%);padding:32px;line-height:1.6}dialog::backdrop{background:#17271755}
+@media(max-width:850px){header{height:74px}header span{display:none}main{grid-template-columns:1fr 1fr;gap:28px}figure{grid-area:1/1/2/3}#plant{height: min(105vw,480px)}aside{max-width:none}h2{font-size:17px}footer{position:sticky;bottom:0;background:#eff1e8;height:86px;gap:10px}#vol{width:16vw}#play{width:46px;height:46px}#wave{margin:0}body{font-size:13px}label{gap:4px}output,.status{font-size:10px}strong{font-size:27px}header{gap:8px}.circle{margin:0}aside small{display:none}}
+#palette{padding:0 10px;height:30px;font:12px Menlo,monospace;gap:6px}
+#palette:before{content:"";width:11px;height:11px;background:var(--green);border-radius:50%}
+body.vivid{--green:#138848;--ink:#116b3e;color:#116b3e}
+.vivid #plant g[stroke="#384e36"]{stroke:#148346}
+.vivid #plant g[stroke="#73896c"]{stroke:#36a563}
+.vivid i{background:#28b95a}
+.vivid small,.vivid figcaption,.vivid header span,.vivid time,.vivid .ends{color:#34734a}
+@media(prefers-reduced-motion:no-preference){
+.leaf{
+  transform-origin:0 0;
+  animation:sway var(--cycle) ease-in-out var(--phase) infinite alternate;
+}
+@keyframes sway{
+  from{transform:rotate(calc(-1 * var(--tilt))) scaleY(.996)}
+  to{transform:rotate(var(--tilt)) scaleY(1.004)}
+}
+.ring{animation:ripple 9s ease-in-out infinite}
+@keyframes ripple{0%,100%{transform:scale(.975);stroke-opacity:.6}50%{transform:scale(1.035);stroke-opacity:1}}
+.glint{stroke:#75ae48;stroke-width:1.8;stroke-dasharray:32 100;animation:flow 2.8s ease-in-out both}
+.vivid .glint{stroke:#58cc32}
+@keyframes flow{from{stroke-dashoffset:32;opacity:0}35%,65%{opacity:.95}to{stroke-dashoffset:-100;opacity:0}}
+}
+@media(max-width:400px){#palette{padding:0 6px}header{gap:5px}.status{gap:5px}}
+</style>
+<header><strong>Marva</strong><span>Plant sound emitter</span><div class=status><i></i>Simulated sensor</div><button id=palette title="Switch color palette" aria-label="Use vivid green" aria-pressed=false>1</button><button class=circle onclick="info.showModal()" aria-label="About Marva">ⓘ</button></header>
+<main><aside><div class=row><h2>Soil moisture</h2><small>01</small></div>
+<div class=reading><b id=value>64.2</b><big>%</big></div>
+<canvas id=chart></canvas><div class=ends><span>−60 s</span>Now</div>
+<label for=soil>Moisture level</label><input id=soil type=range value=64><div class=ends>Dry<span>Wet</span></div>
+</aside>
+<figure><svg id=plant viewBox="-320 -372 640 626"></svg><figcaption>Fig. 01 &nbsp; / &nbsp; Schefflera arboricola</figcaption></figure>
+<aside id=sound><div class=row><h2>Sound settings</h2><button id=reset aria-label="Reset sound settings" title="Reset sound settings">↺</button></div></aside></main>
+<footer><button id=play aria-label=Play></button><div id=track>Play sound<time>00:00:00</time></div><canvas id=wave></canvas><button id=mute aria-label=Mute></button><input type=range id=vol aria-label=Volume value=65></footer>
+<dialog id=info><h2>Marva</h2><p>This virtual umbrella tree turns soil moisture into an evolving ambient score. Wetter soil brings out brighter harmonics and more frequent notes. Drag the moisture slider to hear the change.</p><p>Warmth softens the upper partials. Density controls how often notes bloom. Space adds reverberation. Motion changes the pitch drift.</p><p>All readings are simulated. Sound is synthesized locally as you listen.</p><button onclick="info.close()">Close</button></dialog>
+<script>
+const $=id=>document.getElementById(id),rand=Math.random,pi=Math.PI,sin=Math.sin
+const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="'+d+'"/></svg>'
+const knobs=['Warmth','Density','Space','Motion'],defaults=[68,38,74,26]
+knobs.forEach((k,i)=>$('sound').insertAdjacentHTML('beforeend','<label for="'+k+'">'+icon(['M2 12q5-14 10 0t10 0','M4 10v4m4-9v14m4-16v18m4-14v10m4-7v4','M12 9a3 3 0 1 0 .01 0M12 5a7 7 0 1 0 .01 0M12 1a11 11 0 1 0 .01 0','M2 9q4-5 10 0t10 0M2 15q4-5 10 0t10 0'][i])+k+'<output></output></label><input type=range id='+k+' value='+defaults[i]+'>'))
+const range=k=>+$(k).value/100
+function sync(e){e.style.setProperty('--p',e.value+'%');let out=e.previousElementSibling.querySelector('output');if(out)out.textContent=e.value+'%'}
+document.querySelectorAll('input').forEach(e=>{sync(e);e.oninput=()=>sync(e)})
+$('reset').onclick=()=>knobs.forEach((k,i)=>{$(k).value=defaults[i];sync($(k))})
+let seed=73
+function r(){seed=seed*16807%2147483647;return seed/2147483647}
+let art='<g fill="none" stroke="#73896c" stroke-width=".8">'
+for(let i=0;i<6;i++)art+='<ellipse class="ring" style="animation-delay:'+(i-6)*1.15+'s" rx="'+(78+i*38)+'" ry="'+(17+i*9)+'" opacity="'+(.85-i*.11)+'"/>'
+art+='<path stroke-dasharray="2 6" d="M0 -362V209M-295 0H295"/>'
+for(let x of [-267,267])for(let y of [-322,192])art+='<path d="M'+(x-6)+' '+y+'h12m-6 -6v12"/>'
+art+='</g><g fill="none" stroke="#384e36" stroke-linecap="round">'
+function root(x,y,a,l,w,n){
+let d='M'+x+' '+y
+for(let j=0;j<9;j++){a=a*.94+(r()-.5)*.8;x+=sin(a)*l/9;y+=Math.cos(a)*l/9;d+='L'+x+' '+y;if(n&&j%3===1)root(x,y,a+(r()>.5?1:-1)*(.55+r()),l*.39,w*.54,n-1)}
+art+='<path stroke-width="'+w+'" d="'+d+'"/>'
+}
+for(let j=-6;j<=6;j++)root(0,0,j*.24,90+r()*94,1+r(),2)
+art+='<path fill="#eff1e8" stroke-width="1.6" d="M-4 4Q10-70-14-133T1-247Q-30-197-9-133T4 4Z"/>'
+function leaf(x,y,a,l,w){
+art+='<g transform="translate('+x+' '+y+') rotate('+a+') scale('+w/30+' '+l/120+')"><g class="leaf"><path fill="#edf1e5" stroke-width="1.6" d="M0 0C-8-37-64-96 3-120C57-86 13-45 0 0Z"/><path d="M0 0Q-6-55 3-120"/>'
+for(let s of [-1,1])for(let j=0;j<39;j++){
+let t=j/39,u=1-t,X=3*u*u*t*s*(s<0?8:13)+3*u*t*t*s*(s<0?64:57)+3*t**3,Y=-111*u*u*t-3*u*t*t*(s<0?96:86)-120*t**3
+art+='<path stroke-width="'+(j%5?.46:1.1)+'" d="M'+(-1.8*sin(pi*t)+3*t*t)+' '+(Y+20*sin(pi*t))+' Q'+X*.8+' '+(Y+10*sin(pi*t))+' '+X+' '+Y+'"/>'
+}
+art+='</g></g>'
+}
+function fan(x,y,b,L,angles){art+='<path stroke-width="2.2" d="M-5 '+b+'Q'+x*.64+' '+(y-6)+' '+x+' '+y+'"/>'
+angles.forEach(a=>{let l=L*(.74+r()*.31),p=13+r()*13,X=x+p*sin(a*pi/180),Y=y-p*Math.cos(a*pi/180);art+='<path d="M'+x+' '+y+'L'+X+' '+Y+'"/>';leaf(X,Y,a,l,l*(.19+r()*.075))})}
+fan(0,-241,-223,105,[-85,-48,-9,32,72,114])
+fan(-112,-176,-115,116,[-155,-117,-82,-44,-5,40,130])
+fan(109,-141,-80,125,[-120,-64,-20,21,61,99,139])
+fan(-55,-84,-42,78,[-140,-95,-52,-9,55,123])
+$('plant').innerHTML=art+'</g>'
+let plotColor='#58784c'
+$('palette').onclick=()=>{
+  const vivid=document.body.classList.toggle('vivid')
+  $('palette').textContent=vivid?'2':'1'
+  $('palette').setAttribute('aria-pressed',String(vivid))
+  plotColor=vivid?'#138848':'#58784c'
+}
+const leaves=document.querySelectorAll('.leaf')
+leaves.forEach((leaf,i)=>{
+  const group=Math.floor((i+1)/7)
+  leaf.style.setProperty('--cycle',(6.5+group*.65+sin(i*1.7)*.7)+'s')
+  leaf.style.setProperty('--phase',-(group*3+i%7*.45)+'s')
+  leaf.style.setProperty('--tilt',(1.8+.45*sin(i*2.3))+'deg')
+})
+function highlight(){
+  if(!document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const leaf=leaves[Math.floor(rand()*leaves.length)]
+    const first=2+Math.floor(rand()*2)*39+7+Math.floor(rand()*19)
+    for(let i=0;i<5;i++){
+      const line=leaf.children[first+i*2].cloneNode()
+      line.setAttribute('pathLength','100')
+      line.classList.add('glint')
+      line.style.animationDelay=i*.16+'s'
+      leaf.append(line)
+      setTimeout(()=>line.remove(),3700)
+    }
+  }
+  setTimeout(highlight,4500+rand()*3200)
+}
+highlight()
+let ctx,bus,shelf,filter,wet,master,analyser,lfo,depth,playing=false,muted=false,next=0,chord=0,degree=0,moist=64.2,noise=0
+const history=Array.from({length:241},(_,i)=>64+2*sin(i*.055)+.9*sin(i*.18)+r()*.6)
+function tone(n,amp,attack,duration,pan){
+let t=ctx.currentTime,g=ctx.createGain(),p=ctx.createStereoPanner()
+p.pan.value=pan;g.connect(p).connect(bus)
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+duration)
+for(let offset of [-5,5]){
+let o=ctx.createOscillator()
+o.frequency.value=130.81*2**(n/12);o.detune.value=offset+rand()*4-2;depth.connect(o.detune);o.connect(g);o.start();o.stop(t+duration);o.onended=()=>{depth.disconnect(o.detune);o.disconnect()}
+}}
+function start(){
+ctx=new AudioContext();bus=ctx.createGain();filter=ctx.createBiquadFilter();wet=ctx.createGain();master=ctx.createGain();analyser=ctx.createAnalyser()
+let rev=ctx.createConvolver(),len=ctx.sampleRate*6,buf=ctx.createBuffer(2,len,ctx.sampleRate)
+for(let j=0;j<2;j++){let d=buf.getChannelData(j);for(let i=0;i<len;i++)d[i]=(rand()*2-1)*(1-i/len)**3}
+shelf=ctx.createBiquadFilter()
+shelf.type='highshelf'
+shelf.frequency.value=310
+rev.buffer=buf;bus.connect(shelf).connect(filter).connect(master);filter.connect(rev).connect(wet).connect(master);master.connect(analyser).connect(ctx.destination)
+lfo=ctx.createOscillator();depth=ctx.createGain();lfo.connect(depth);lfo.start();master.gain.value=0
+tone(0,.105,.45,32,0);tone(7,.042,1,18,.2);tone(24,.021,1.4,12,-.4)
+}
+function schedule(){
+if(!playing)return
+let t=ctx.currentTime,m=moist/100
+// Preserve the original balance at 64%. Follow the slider while the sensor settles.
+const delta=.75*range('soil')+.25*m-.64
+shelf.gain.setTargetAtTime(18*delta,t,.24)
+for(let [param,v] of [[master.gain,muted?0:range('vol')],[filter.frequency,(600+(1-range('Warmth'))*1300)*2**(2.5*delta)],[wet.gain,range('Space')*2.4*(1+.85*delta)],[depth.gain,range('Motion')*12],[lfo.frequency,.07+range('Motion')*.36]])param.setTargetAtTime(v,t,.08)
+if(t>=chord){
+degree=(degree+1+Math.floor(rand()*3))%4
+let notes=[[0,7,16],[0,4,11],[0,9,17],[0,7,14]][degree]
+notes.forEach((n,i)=>tone(n,[.09,.064,.04][i],chord?7+i:2+i,32+i*2,(i-1)*.28));chord=t+13+rand()*4
+}
+if(t>=next){
+let scale=[[12,16,19,23,26],[11,16,19,24,28],[12,17,21,24,28],[9,14,19,24,26]][degree]
+tone(scale[Math.floor(rand()*5)]+(rand()<m**3*.59?12:0),.016+rand()*.018,.6+rand()*2,9+rand()*9,rand()*1.6-.8)
+next=t+(.9+rand()*1.5)/((.467+range('Density')*1.4)*2**(1.9*delta))
+}}
+setInterval(schedule,120)
+function buttons(){
+$('play').innerHTML=playing?'<b>❚❚</b>':'<svg viewBox="0 0 24 24"><path fill="white" d="M6 3L21 12 6 21Z"/></svg>'
+$('play').ariaLabel=playing?'Pause':'Play';$('track').firstChild.data=playing?'Playing':ctx?'Resume':'Play sound'
+$('mute').innerHTML=icon('M2 9h4l6-5v16l-6-5H2Z'+(muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q6 7 0 14'));$('mute').ariaLabel=muted?'Unmute':'Mute'
+}
+buttons()
+$('play').onclick=async()=>{if(!ctx)start();playing=!playing;buttons();if(playing){await ctx.resume();schedule()}else{master.gain.setTargetAtTime(0,ctx.currentTime,.02);setTimeout(()=>{if(!playing)ctx.suspend()},120)}}
+$('mute').onclick=()=>{muted=!muted;buttons()}
+$('vol').addEventListener('input',()=>{muted=false;buttons()})
+function draw(id){
+let c=$(id),w=c.clientWidth,h=c.clientHeight;c.width=w*2;c.height=h*2;let g=c.getContext('2d');g.scale(2,2);g.strokeStyle=g.fillStyle=plotColor;return [g,w,h]}
+setInterval(()=>{
+noise=noise*.92+(rand()-.5)*.54
+moist=Math.max(0,Math.min(100,moist+(range('soil')*100-moist)*.23+noise*.21))
+$('value').textContent=moist.toFixed(1);history.push(moist);history.shift()
+let [g,w,h]=draw('chart')
+g.globalAlpha=.23
+for(let i=0;i<=6;i++)g.fillRect(i*(w-1)/6,0,1,h)
+for(let i=0;i<=4;i++)g.fillRect(0,i*(h-1)/4,w,1)
+g.globalAlpha=1;g.beginPath()
+let center=history.reduce((a,b)=>a+b)/history.length,span=Math.max(9,...history.map(v=>2.2*Math.abs(v-center))),y
+history.forEach((v,i)=>g.lineTo(i*(w-5)/240,y=h*(.5+(center-v)/span)))
+g.lineWidth=1.6;g.stroke();g.lineTo(w-5,h);g.lineTo(0,h);g.globalAlpha=.09;g.fill();g.globalAlpha=1;g.beginPath();g.arc(w-5,y,4,0,pi*2);g.fill()
+},250)
+let samples=new Float32Array(2048)
+setInterval(()=>{
+let [g,w,h]=draw('wave'),t=ctx?.currentTime||0
+document.querySelector('time').textContent=[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t)%60].map(v=>String(v).padStart(2,'0')).join(':')
+if(playing)analyser.getFloatTimeDomainData(samples)
+for(let x=0;x<w;x+=4){let a=playing?Math.abs(samples[Math.floor(x/w*2048)])*120:Math.abs(sin(x*.031)*sin(x*.077)+.35*sin(x*.21))*13;let b=Math.min(29,1+a);g.fillRect(x,30-b,1.5,b*2)}
+},50)
+</script></html>
