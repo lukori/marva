@@ -43,11 +43,14 @@ body.vivid{--green:#138848;--ink:#116b3e;color:#116b3e}
 <div class=reading><b id=value>64.2</b><big>%</big></div>
 <canvas id=chart></canvas><div class=ends><span>−60 s</span>Now</div>
 <label for=soil>Moisture level</label><input id=soil type=range value=64><div class=ends>Dry<span>Wet</span></div>
+<label for=conductivity>Conductivity<output></output></label>
+<input id=conductivity type=range value=50>
+<div class=ends>Low<span>High</span></div>
 </aside>
 <figure><svg id=plant viewBox="-320 -372 640 626"></svg><figcaption>Fig. 01 &nbsp; / &nbsp; Schefflera arboricola</figcaption></figure>
 <aside id=sound><div class=row><h2>Sound settings</h2><button id=reset aria-label="Reset sound settings" title="Reset sound settings">↺</button></div></aside></main>
 <footer><button id=play aria-label=Play></button><div id=track>Play sound<time>00:00:00</time></div><canvas id=wave></canvas><button id=mute aria-label=Mute></button><input type=range id=vol aria-label=Volume value=65></footer>
-<dialog id=info><h2>Marva</h2><p>This virtual umbrella tree turns soil moisture into an evolving ambient score. Wetter soil brings out brighter harmonics and more frequent notes. Drag the moisture slider to hear the change.</p><p>Warmth softens the upper partials. Density controls how often notes bloom. Space adds reverberation. Motion changes the pitch drift.</p><p>All readings are simulated. Sound is synthesized locally as you listen.</p><button onclick="info.close()">Close</button></dialog>
+<dialog id=info><h2>Marva</h2><p>This virtual umbrella tree turns soil moisture into an evolving ambient score. Wetter soil brings out brighter harmonics and more frequent notes. Conductivity gently brings the middle tones forward as it rises. At 50% the tone stays neutral.</p><p>Warmth softens the upper partials. Density controls how often notes bloom. Space adds reverberation. Motion changes the pitch drift.</p><p>All readings are simulated. Sound is synthesized locally as you listen.</p><button onclick="info.close()">Close</button></dialog>
 <script>
 const $=id=>document.getElementById(id),rand=Math.random,pi=Math.PI,sin=Math.sin
 const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="'+d+'"/></svg>'
@@ -116,7 +119,7 @@ function highlight(){
   setTimeout(highlight,3900+rand()*2200)
 }
 highlight()
-let ctx,bus,shelf,filter,wet,master,analyser,lfo,depth,playing=false,muted=false,next=0,chord=0,degree=0,moist=64.2,noise=0
+let ctx,bus,shelf,presence,filter,wet,master,analyser,lfo,depth,playing=false,muted=false,next=0,chord=0,degree=0,moist=64.2,noise=0
 const history=Array.from({length:241},(_,i)=>64+2*sin(i*.055)+.9*sin(i*.18)+r()*.6)
 function tone(n,amp,attack,duration,pan){
 let t=ctx.currentTime,g=ctx.createGain(),p=ctx.createStereoPanner()
@@ -133,7 +136,12 @@ for(let j=0;j<2;j++){let d=buf.getChannelData(j);for(let i=0;i<len;i++)d[i]=(ran
 shelf=ctx.createBiquadFilter()
 shelf.type='highshelf'
 shelf.frequency.value=310
-rev.buffer=buf;bus.connect(shelf).connect(filter).connect(master);filter.connect(rev).connect(wet).connect(master);master.connect(analyser).connect(ctx.destination)
+// Shape sustained notes as well as new ones. Zero gain leaves the mix unchanged.
+presence=ctx.createBiquadFilter()
+presence.type='peaking'
+presence.frequency.value=460
+presence.Q.value=1.1
+rev.buffer=buf;bus.connect(shelf).connect(presence).connect(filter).connect(master);filter.connect(rev).connect(wet).connect(master);master.connect(analyser).connect(ctx.destination)
 lfo=ctx.createOscillator();depth=ctx.createGain();lfo.connect(depth);lfo.start();master.gain.value=0
 tone(0,.105,.45,32,0);tone(7,.042,1,18,.2);tone(24,.021,1.4,12,-.4)
 }
@@ -143,6 +151,7 @@ let t=ctx.currentTime,m=moist/100
 // Preserve the original balance at 64%. Follow the slider while the sensor settles.
 const delta=.75*range('soil')+.25*m-.64
 shelf.gain.setTargetAtTime(18*delta,t,.24)
+presence.gain.setTargetAtTime((range('conductivity')-.5)*7,t,.32)
 for(let [param,v] of [[master.gain,muted?0:range('vol')],[filter.frequency,(600+(1-range('Warmth'))*1300)*2**(2.5*delta)],[wet.gain,range('Space')*2.4*(1+.85*delta)],[depth.gain,range('Motion')*12],[lfo.frequency,.07+range('Motion')*.36]])param.setTargetAtTime(v,t,.08)
 if(t>=chord){
 degree=(degree+1+Math.floor(rand()*3))%4
