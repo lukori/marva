@@ -122,22 +122,30 @@ const frontStem=$('stem').getAttribute('d')
 function project(angle){
   const c=Math.cos(angle),s=sin(angle)
   const X=(x,z)=>x*c+z*s
+  // One rotating coordinate frame and one elevated camera for the whole plant.
+  const Z=(x,z)=>z*c-x*s
+  const pitch=threeD ? 0.155:0
+  const Y=(y,depth)=>y*(threeD ? 0.952:1)+depth*pitch
   roots.forEach((points,i)=>{
-    rootNodes[i].setAttribute('points',points.map(([x,y,z])=>X(x,z).toFixed(2)+','+y.toFixed(2)).join(' '))
+    rootNodes[i].setAttribute('points',points.map(([x,y,z])=>X(x,z).toFixed(2)+','+Y(y,Z(x,z)).toFixed(2)).join(' '))
   })
   const bend=X(-12,8),base=X(7,-4),tip=X(1,-8)
-  $('stem').setAttribute('d',`M-4 4Q${base-3} -70 ${bend-3} -133 T${tip} -247 Q${2*bend-base+3} -196 ${bend+3} -133 Q${base+3} -70 4 4Z`)
-  if(!threeD) $('stem').setAttribute('d',frontStem)
-  // Preserve DOM order so the individual sway animations never restart.
+  const db=Z(-12,8),ds=Z(7,-4),dt=Z(1,-8)
+  const y0=Y(4,0),y1=Y(-70,ds),y2=Y(-133,db),y3=Y(-247,dt)
+  $('stem').setAttribute('d',threeD?`M-4 ${y0}Q${base-3} ${y1} ${bend-3} ${y2} T${tip} ${y3} Q${2*bend-base+3} ${2*y2-y1} ${bend+3} ${y2} Q${base+3} ${y1} 4 ${y0}Z`:frontStem)
   branches.forEach(({x,y,z,b,blades},i)=>{
-    const nodes=layers[i].children,h=X(x,z)
+    const nodes=layers[i].children,h=X(x,z),depth=Z(x,z),v=Y(y,depth)
+    // Fade the far side continuously without reordering or restarting animations.
+    layers[i].style.opacity=threeD?1-.48*Math.max(0,-depth/150):1
     const t=b<-133?(-133-b)/114:(4-b)/137
     const anchor=b<-133 ? (1-t)**2*bend+2*t*(1-t)*(2*bend-base)+t*t*tip : 2*t*(1-t)*base+t*t*bend
-    nodes[0].setAttribute('d',`M${threeD?anchor:-5} ${b} Q${h*.64} ${y-6} ${h} ${y}`)
+    const ay=b<-133 ? (1-t)**2*y2+2*t*(1-t)*(2*y2-y1)+t*t*y3 : (1-t)**2*y0+2*t*(1-t)*y1+t*t*y2
+    nodes[0].setAttribute('d',`M${threeD?anchor:-5} ${threeD?ay:b} Q${h*.64} ${Y(y-6,depth*.64)} ${h} ${v}`)
     blades.forEach(({dx,dy,dz,roll,p,l,w},j)=>{
-      const u=X(dx,dz),px=h+p*u,py=y+p*dy
-      nodes[1+2*j].setAttribute('d',`M${h} ${y}L${px} ${py}`)
-      nodes[2+2*j].setAttribute('transform',`matrix(${X(-dy,roll)*w/30} ${dx*w/30} ${-u*l/120} ${-dy*l/120} ${px} ${py})`)
+      const u=X(dx,dz),vertical=Y(dy,Z(dx,dz))
+      const px=h+p*u,py=v+p*vertical
+      nodes[1+2*j].setAttribute('d',`M${h} ${v}L${px} ${py}`)
+      nodes[2+2*j].setAttribute('transform',`matrix(${X(-dy,roll)*w/30} ${Y(dx,Z(-dy,roll))*w/30} ${-u*l/120} ${-vertical*l/120} ${px} ${py})`)
     })
   })
 }
