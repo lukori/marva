@@ -97,14 +97,10 @@ art+='</g></g>'
 function fan(x,y,b,L,angles){
   const blades=[]
   art+=`<g class="branch"><path stroke-width="2.2" d="M-5 ${b}Q${x*.64} ${y-6} ${x} ${y}"/>`
-  angles.forEach((a,i)=>{
+  angles.forEach(a=>{
     const l=L*(.74+r()*.31),p=13+r()*13,theta=a*pi/180
     const dx=sin(theta),dy=-Math.cos(theta),w=l*(.19+r()*.075)
-    // Each blade has independent depth along its midrib and across its veins.
-    const tilt=[1,-1,1,-1][branches.length]
-    const dz=tilt*dx*.88+.38*sin(i*2.2)
-    const roll=-dy*tilt*.85+.48*sin(i*3.7)
-    blades.push({dx,dy,dz,roll,p,l,w})
+    blades.push({dx,dy,p,l,w})
     art+=`<path d="M${x} ${y}L${x+p*dx} ${y+p*dy}"/>`
     leaf(x+p*dx,y+p*dy,a,l,w)
   })
@@ -124,12 +120,15 @@ function project(angle){
   roots.forEach((points,i)=>{
     rootNodes[i].setAttribute('points',points.map(([x,y,z])=>X(x,z).toFixed(2)+','+y.toFixed(2)).join(' '))
   })
-  // Keep branch order and all attachment points fixed throughout the rotation.
+  // Project each fan on one inclined plane. Limit its yaw so it never turns edge-on.
+  const yaw=.26*sin(3*angle)
   branches.forEach(({x,y,blades},i)=>{
     const nodes=layers[i].children
-    blades.forEach(({dx,dy,dz,roll,p,l,w},j)=>{
-      const u=X(dx,dz),px=x+p*dx,py=y+p*dy
-      nodes[2+2*j].setAttribute('transform',`matrix(${X(-dy,roll)*w/30} ${dx*w/30} ${-u*l/120} ${-dy*l/120} ${px} ${py})`)
+    const incline=[.34,-.4,.38,-.32][i]
+    const width=Math.cos(yaw)+incline*sin(yaw)
+    blades.forEach(({dx,dy,p,l,w},j)=>{
+      const px=x+p*dx,py=y+p*dy
+      nodes[2+2*j].setAttribute('transform',`matrix(${-dy*width*w/30} ${dx*w/30} ${-dx*width*l/120} ${-dy*l/120} ${px} ${py})`)
     })
   })
 }
