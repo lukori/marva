@@ -14,7 +14,7 @@ label{margin-top:26px;gap:9px}output{margin-left:auto;color:var(--green)}#reset{
 figure{margin:0;position:relative;text-align:center}#plant{width:100%;height:clamp(388px,calc(100svh - 307px),810px);display:block;background:radial-gradient(#73856c40 .7px,transparent .9px) center/19px 19px;mask-image:radial-gradient(ellipse closest-side,#000 81%,transparent 145%)}figcaption{margin-top:8px}
 footer{border-top:1px solid var(--line);height:100px;gap:22px}#play{background:var(--ink);color:white;width:60px;height:60px;border:none;flex:none}#play:hover{background:var(--green)}#play svg{width:24px;height:24px}time{display:block;margin-top:6px;color:#657462}#wave{width:0;flex:1;height:60px;margin:0 3vw}#vol{width:125px}#mute{padding:4px;border:none}dialog{background:#eff1e8;color:inherit;border:1px solid var(--line);max-width:min(440px,90%);padding:32px;line-height:1.6}dialog::backdrop{background:#17271755}
 @media(max-width:850px){header{height:74px}header span{display:none}main{grid-template-columns:1fr 1fr;gap:28px}figure{grid-area:1/1/2/3}#plant{height: min(105vw,480px)}aside{max-width:none}h2{font-size:17px}footer{position:sticky;bottom:0;background:#eff1e8;height:86px;gap:10px}#vol{width:16vw}#play{width:46px;height:46px}#wave{margin:0}body{font-size:13px}label{gap:4px}output,.status{font-size:10px}strong{font-size:27px}header{gap:8px}.circle{margin:0}aside small{display:none}}
-#palette{padding:0 10px;height:30px;font:12px Menlo,monospace;gap:6px}
+#dimension,#palette{padding:0 10px;height:30px;font:12px Menlo,monospace;gap:6px}
 #palette:before{content:"";width:11px;height:11px;background:var(--green);border-radius:50%}
 body.vivid{--green:#138848;--ink:#116b3e;color:#116b3e}
 .vivid #plant g[stroke="#384e36"]{stroke:#148346}
@@ -37,8 +37,10 @@ body.vivid{--green:#138848;--ink:#116b3e;color:#116b3e}
 @keyframes flow{from{stroke-dashoffset:32;opacity:0}35%,65%{opacity:.95}to{stroke-dashoffset:-100;opacity:0}}
 }
 @media(max-width:400px){#palette{padding:0 6px}header{gap:5px}.status{gap:5px}}
+#dimension[aria-pressed=true]{background:var(--ink);color:white}
+@media(max-width:390px){header{flex-wrap:wrap;height:auto;padding:12px 0;row-gap:12px}.sensors{order:5;flex-basis:100%;grid-template-columns:auto auto;justify-content:space-between}#dimension{margin-left:auto}}
 </style>
-<header><strong>Marva</strong><span>Plant sound emitter</span><div class=sensors><div class=status><i></i>Soil moisture sensor</div><div class=status><i></i>Conductivity sensor</div></div><button id=palette title="Switch color palette" aria-label="Use vivid green" aria-pressed=false>1</button><button class=circle onclick="info.showModal()" aria-label="About Marva">ⓘ</button></header>
+<header><strong>Marva</strong><span>Plant sound emitter</span><div class=sensors><div class=status><i></i>Soil moisture sensor</div><div class=status><i></i>Conductivity sensor</div></div><button id=dimension title="Toggle 2D / 3D" aria-pressed=true>3D</button><button id=palette title="Switch color palette" aria-label="Use vivid green" aria-pressed=false>1</button><button class=circle onclick="info.showModal()" aria-label="About Marva">ⓘ</button></header>
 <main><aside><div class=row><h2>Soil moisture</h2><small>01</small></div>
 <div class=reading><b id=value>64.2</b><big>%</big></div>
 <canvas id=chart></canvas><div class=ends><span>−60 s</span>Now</div>
@@ -83,7 +85,7 @@ function root(x,y,a,l,w,n,z=0,heading=0){
   art+='<polyline class="root" stroke-width="'+w+'"/>'
 }
 for(let j=-6;j<=6;j++)root(0,0,j*.24,90+r()*94,1+r(),2,0,j*2.4)
-art+='<g id="crown"><path id="stem" fill="#eff1e8" stroke-width="1.6"/>'
+art+='<g id="crown"><path id="stem" d="M-4 4Q10-70-14-133T1-247Q-30-197-9-133T4 4Z" fill="#eff1e8" stroke-width="1.6"/>'
 function leaf(x,y,a,l,w){
 art+='<g transform="translate('+x+' '+y+') rotate('+a+') scale('+w/30+' '+l/120+')"><g class="leaf"><path fill="#edf1e5" stroke-width="1.6" d="M0 0C-8-37-64-96 3-120C57-86 13-45 0 0Z"/><path d="M0 0Q-6-55 3-120"/>'
 for(let s of [-1,1])for(let j=0;j<39;j++){
@@ -92,9 +94,9 @@ art+='<path stroke-width="'+(j%5?.46:1.1)+'" d="M'+(-1.8*sin(pi*t)+3*t*t)+' '+(Y
 }
 art+='</g></g>'
 }
-function fan(x,y,z,b,L,angles){
+function fan(x,y,b,L,angles){
   const blades=[]
-  art+='<g class="branch"><path stroke-width="2.2"/>'
+  art+=`<g class="branch"><path stroke-width="2.2" d="M-5 ${b}Q${x*.64} ${y-6} ${x} ${y}"/>`
   angles.forEach((a,i)=>{
     const l=L*(.74+r()*.31),p=13+r()*13,theta=a*pi/180
     const dx=sin(theta),dy=-Math.cos(theta),w=l*(.19+r()*.075)
@@ -103,58 +105,51 @@ function fan(x,y,z,b,L,angles){
     const dz=tilt*dx*.88+.38*sin(i*2.2)
     const roll=-dy*tilt*.85+.48*sin(i*3.7)
     blades.push({dx,dy,dz,roll,p,l,w})
-    art+='<path/>'
+    art+=`<path d="M${x} ${y}L${x+p*dx} ${y+p*dy}"/>`
     leaf(x+p*dx,y+p*dy,a,l,w)
   })
   art+='</g>'
-  branches.push({x,y,z,b,blades})
+  branches.push({x,y,blades})
 }
-fan(0,-241,-8,-223,105,[-85,-48,-9,32,72,114])
-fan(-112,-176,-95,-115,116,[-155,-117,-82,-44,-5,40,130])
-fan(109,-141,27,-80,125,[-120,-64,-20,21,61,99,139])
-fan(-55,-84,104,-42,78,[-140,-95,-52,-9,55,123])
+fan(0,-241,-223,105,[-85,-48,-9,32,72,114])
+fan(-112,-176,-115,116,[-155,-117,-82,-44,-5,40,130])
+fan(109,-141,-80,125,[-120,-64,-20,21,61,99,139])
+fan(-55,-84,-42,78,[-140,-95,-52,-9,55,123])
 $('plant').innerHTML=art+'</g></g>'
 const rootNodes=document.querySelectorAll('.root')
-const layers=[...document.querySelectorAll('.branch'),$('stem')]
-let previousOrder=''
+const layers=document.querySelectorAll('.branch')
 function project(angle){
   const c=Math.cos(angle),s=sin(angle)
   const X=(x,z)=>x*c+z*s
   roots.forEach((points,i)=>{
     rootNodes[i].setAttribute('points',points.map(([x,y,z])=>X(x,z).toFixed(2)+','+y.toFixed(2)).join(' '))
   })
-  const bend=X(-12,8),base=X(7,-4),tip=X(1,-8)
-  $('stem').setAttribute('d',`M-4 4Q${base-3} -70 ${bend-3} -133 T${tip} -247 Q${2*bend-base+3} -196 ${bend+3} -133 Q${base+3} -70 4 4Z`)
-  const depths=branches.map(({x,y,z,b,blades},i)=>{
-    const nodes=layers[i].children,h=X(x,z)
-    const t=b<-133?(-133-b)/114:(4-b)/137
-    const anchor=b<-133 ? (1-t)**2*bend+2*t*(1-t)*(2*bend-base)+t*t*tip : 2*t*(1-t)*base+t*t*bend
-    nodes[0].setAttribute('d',`M${anchor} ${b} Q${h*.64} ${y-6} ${h} ${y}`)
+  // Keep branch order and all attachment points fixed throughout the rotation.
+  branches.forEach(({x,y,blades},i)=>{
+    const nodes=layers[i].children
     blades.forEach(({dx,dy,dz,roll,p,l,w},j)=>{
-      const u=X(dx,dz),px=h+p*u,py=y+p*dy
-      nodes[1+2*j].setAttribute('d',`M${h} ${y}L${px} ${py}`)
+      const u=X(dx,dz),px=x+p*dx,py=y+p*dy
       nodes[2+2*j].setAttribute('transform',`matrix(${X(-dy,roll)*w/30} ${dx*w/30} ${-u*l/120} ${-dy*l/120} ${px} ${py})`)
     })
-    return z*c-x*s
   })
-  depths.push(0)
-  const order=[0,1,2,3,4].sort((a,b)=>depths[a]-depths[b])
-  if(order.join()!==previousOrder){
-    order.forEach(i=>$('crown').append(layers[i]))
-    previousOrder=order.join()
-  }
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let rotation=0,lastFrame=0
+let rotation=.24,lastFrame=0,threeD=true
+$('dimension').onclick=()=>{
+  threeD=!threeD
+  $('dimension').textContent=threeD?'3D':'2D'
+  $('dimension').setAttribute('aria-pressed',String(threeD))
+  project(threeD?rotation:0)
+}
 function turn(now){
-  if(!reduced.matches && now-lastFrame>=33){
+  if(threeD && !reduced.matches && now-lastFrame>=33){
     rotation+=Math.min(80,now-lastFrame)*2*pi/96000
     project(rotation)
     lastFrame=now
   }
   requestAnimationFrame(turn)
 }
-project(0)
+project(rotation)
 requestAnimationFrame(turn)
 let plotColor='#58784c'
 $('palette').onclick=()=>{
