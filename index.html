@@ -67,13 +67,23 @@ for(let i=0;i<6;i++)art+='<ellipse class="ring" style="animation-delay:'+(i-6)*1
 art+='<path stroke-dasharray="2 6" d="M0 -362V209M-295 0H295"/>'
 for(let x of [-267,267])for(let y of [-322,192])art+='<path d="M'+(x-6)+' '+y+'h12m-6 -6v12"/>'
 art+='</g><g fill="none" stroke="#384e36" stroke-linecap="round">'
-function root(x,y,a,l,w,n){
-let d='M'+x+' '+y
-for(let j=0;j<9;j++){a=a*.94+(r()-.5)*.8;x+=sin(a)*l/9;y+=Math.cos(a)*l/9;d+='L'+x+' '+y;if(n&&j%3===1)root(x,y,a+(r()>.5?1:-1)*(.55+r()),l*.39,w*.54,n-1)}
-art+='<path stroke-width="'+w+'" d="'+d+'"/>'
+// Orthographic projection around the stem. Keep the original front elevation.
+const roots=[],branches=[]
+function root(x,y,a,l,w,n,z=0,heading=0){
+  const points=[[x,y,z]]
+  for(let j=0;j<9;j++){
+    a=a*.94+(r()-.5)*.8
+    x+=sin(a)*l/9
+    y+=Math.cos(a)*l/9
+    z+=sin(heading+j*.31+a*2)*l/10
+    points.push([x,y,z])
+    if(n&&j%3===1)root(x,y,a+(r()>.5?1:-1)*(.55+r()),l*.39,w*.54,n-1,z,heading+j*2)
+  }
+  roots.push(points)
+  art+='<polyline class="root" stroke-width="'+w+'"/>'
 }
-for(let j=-6;j<=6;j++)root(0,0,j*.24,90+r()*94,1+r(),2)
-art+='<path fill="#eff1e8" stroke-width="1.6" d="M-4 4Q10-70-14-133T1-247Q-30-197-9-133T4 4Z"/>'
+for(let j=-6;j<=6;j++)root(0,0,j*.24,90+r()*94,1+r(),2,0,j*2.4)
+art+='<g id="crown"><path id="stem" fill="#eff1e8" stroke-width="1.6"/>'
 function leaf(x,y,a,l,w){
 art+='<g transform="translate('+x+' '+y+') rotate('+a+') scale('+w/30+' '+l/120+')"><g class="leaf"><path fill="#edf1e5" stroke-width="1.6" d="M0 0C-8-37-64-96 3-120C57-86 13-45 0 0Z"/><path d="M0 0Q-6-55 3-120"/>'
 for(let s of [-1,1])for(let j=0;j<39;j++){
@@ -82,13 +92,70 @@ art+='<path stroke-width="'+(j%5?.46:1.1)+'" d="M'+(-1.8*sin(pi*t)+3*t*t)+' '+(Y
 }
 art+='</g></g>'
 }
-function fan(x,y,b,L,angles){art+='<path stroke-width="2.2" d="M-5 '+b+'Q'+x*.64+' '+(y-6)+' '+x+' '+y+'"/>'
-angles.forEach(a=>{let l=L*(.74+r()*.31),p=13+r()*13,X=x+p*sin(a*pi/180),Y=y-p*Math.cos(a*pi/180);art+='<path d="M'+x+' '+y+'L'+X+' '+Y+'"/>';leaf(X,Y,a,l,l*(.19+r()*.075))})}
-fan(0,-241,-223,105,[-85,-48,-9,32,72,114])
-fan(-112,-176,-115,116,[-155,-117,-82,-44,-5,40,130])
-fan(109,-141,-80,125,[-120,-64,-20,21,61,99,139])
-fan(-55,-84,-42,78,[-140,-95,-52,-9,55,123])
-$('plant').innerHTML=art+'</g>'
+function fan(x,y,z,b,L,angles){
+  const blades=[]
+  art+='<g class="branch"><path stroke-width="2.2"/>'
+  angles.forEach((a,i)=>{
+    const l=L*(.74+r()*.31),p=13+r()*13,theta=a*pi/180
+    const dx=sin(theta),dy=-Math.cos(theta),w=l*(.19+r()*.075)
+    // Each blade has independent depth along its midrib and across its veins.
+    const tilt=[1,-1,1,-1][branches.length]
+    const dz=tilt*dx*.88+.38*sin(i*2.2)
+    const roll=-dy*tilt*.85+.48*sin(i*3.7)
+    blades.push({dx,dy,dz,roll,p,l,w})
+    art+='<path/>'
+    leaf(x+p*dx,y+p*dy,a,l,w)
+  })
+  art+='</g>'
+  branches.push({x,y,z,b,blades})
+}
+fan(0,-241,-8,-223,105,[-85,-48,-9,32,72,114])
+fan(-112,-176,-95,-115,116,[-155,-117,-82,-44,-5,40,130])
+fan(109,-141,27,-80,125,[-120,-64,-20,21,61,99,139])
+fan(-55,-84,104,-42,78,[-140,-95,-52,-9,55,123])
+$('plant').innerHTML=art+'</g></g>'
+const rootNodes=document.querySelectorAll('.root')
+const layers=[...document.querySelectorAll('.branch'),$('stem')]
+let previousOrder=''
+function project(angle){
+  const c=Math.cos(angle),s=sin(angle)
+  const X=(x,z)=>x*c+z*s
+  roots.forEach((points,i)=>{
+    rootNodes[i].setAttribute('points',points.map(([x,y,z])=>X(x,z).toFixed(2)+','+y.toFixed(2)).join(' '))
+  })
+  const bend=X(-12,8),base=X(7,-4),tip=X(1,-8)
+  $('stem').setAttribute('d',`M-4 4Q${base-3} -70 ${bend-3} -133 T${tip} -247 Q${2*bend-base+3} -196 ${bend+3} -133 Q${base+3} -70 4 4Z`)
+  const depths=branches.map(({x,y,z,b,blades},i)=>{
+    const nodes=layers[i].children,h=X(x,z)
+    const t=b<-133?(-133-b)/114:(4-b)/137
+    const anchor=b<-133 ? (1-t)**2*bend+2*t*(1-t)*(2*bend-base)+t*t*tip : 2*t*(1-t)*base+t*t*bend
+    nodes[0].setAttribute('d',`M${anchor} ${b} Q${h*.64} ${y-6} ${h} ${y}`)
+    blades.forEach(({dx,dy,dz,roll,p,l,w},j)=>{
+      const u=X(dx,dz),px=h+p*u,py=y+p*dy
+      nodes[1+2*j].setAttribute('d',`M${h} ${y}L${px} ${py}`)
+      nodes[2+2*j].setAttribute('transform',`matrix(${X(-dy,roll)*w/30} ${dx*w/30} ${-u*l/120} ${-dy*l/120} ${px} ${py})`)
+    })
+    return z*c-x*s
+  })
+  depths.push(0)
+  const order=[0,1,2,3,4].sort((a,b)=>depths[a]-depths[b])
+  if(order.join()!==previousOrder){
+    order.forEach(i=>$('crown').append(layers[i]))
+    previousOrder=order.join()
+  }
+}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let rotation=0,lastFrame=0
+function turn(now){
+  if(!reduced.matches && now-lastFrame>=33){
+    rotation+=Math.min(80,now-lastFrame)*2*pi/96000
+    project(rotation)
+    lastFrame=now
+  }
+  requestAnimationFrame(turn)
+}
+project(0)
+requestAnimationFrame(turn)
 let plotColor='#58784c'
 $('palette').onclick=()=>{
   const vivid=document.body.classList.toggle('vivid')
