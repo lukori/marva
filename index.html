@@ -94,55 +94,69 @@ art+='<path stroke-width="'+(j%5?.46:1.1)+'" d="M'+(-1.8*sin(pi*t)+3*t*t)+' '+(Y
 }
 art+='</g></g>'
 }
-function fan(x,y,b,L,angles){
+function fan(x,y,z,b,L,angles){
   const blades=[]
-  art+=`<g class="branch"><path stroke-width="2.2" d="M-5 ${b}Q${x*.64} ${y-6} ${x} ${y}"/>`
-  angles.forEach(a=>{
+  art+='<g class="branch"><path stroke-width="2.2"/>'
+  angles.forEach((a,i)=>{
     const l=L*(.74+r()*.31),p=13+r()*13,theta=a*pi/180
     const dx=sin(theta),dy=-Math.cos(theta),w=l*(.19+r()*.075)
-    blades.push({dx,dy,p,l,w})
-    art+=`<path d="M${x} ${y}L${x+p*dx} ${y+p*dy}"/>`
+    // Each blade has independent depth along its midrib and across its veins.
+    const tilt=[1,-1,1,-1][branches.length]
+    const dz=tilt*dx*.88+.38*sin(i*2.2)
+    const roll=-dy*tilt*.85+.48*sin(i*3.7)
+    blades.push({dx,dy,dz,roll,p,l,w})
+    art+='<path/>'
     leaf(x+p*dx,y+p*dy,a,l,w)
   })
   art+='</g>'
-  branches.push({x,y,blades})
+  branches.push({x,y,z,b,blades})
 }
-fan(0,-241,-223,105,[-85,-48,-9,32,72,114])
-fan(-112,-176,-115,116,[-155,-117,-82,-44,-5,40,130])
-fan(109,-141,-80,125,[-120,-64,-20,21,61,99,139])
-fan(-55,-84,-42,78,[-140,-95,-52,-9,55,123])
+fan(0,-241,-8,-223,105,[-85,-48,-9,32,72,114])
+fan(-112,-176,-95,-115,116,[-155,-117,-82,-44,-5,40,130])
+fan(109,-141,27,-80,125,[-120,-64,-20,21,61,99,139])
+fan(-55,-84,104,-42,78,[-140,-95,-52,-9,55,123])
 $('plant').innerHTML=art+'</g></g>'
 const rootNodes=document.querySelectorAll('.root')
-const layers=document.querySelectorAll('.branch')
+const layers=[...document.querySelectorAll('.branch'),$('stem')]
+const frontStem=$('stem').getAttribute('d')
 function project(angle){
   const c=Math.cos(angle),s=sin(angle)
   const X=(x,z)=>x*c+z*s
   roots.forEach((points,i)=>{
     rootNodes[i].setAttribute('points',points.map(([x,y,z])=>X(x,z).toFixed(2)+','+y.toFixed(2)).join(' '))
   })
-  // Project each fan on one inclined plane. Limit its yaw so it never turns edge-on.
-  const yaw=.26*sin(3*angle)
-  branches.forEach(({x,y,blades},i)=>{
-    const nodes=layers[i].children
-    const incline=[.34,-.4,.38,-.32][i]
-    const width=Math.cos(yaw)+incline*sin(yaw)
-    blades.forEach(({dx,dy,p,l,w},j)=>{
-      const px=x+p*dx,py=y+p*dy
-      nodes[2+2*j].setAttribute('transform',`matrix(${-dy*width*w/30} ${dx*w/30} ${-dx*width*l/120} ${-dy*l/120} ${px} ${py})`)
+  const bend=X(-12,8),base=X(7,-4),tip=X(1,-8)
+  $('stem').setAttribute('d',`M-4 4Q${base-3} -70 ${bend-3} -133 T${tip} -247 Q${2*bend-base+3} -196 ${bend+3} -133 Q${base+3} -70 4 4Z`)
+  if(!threeD) $('stem').setAttribute('d',frontStem)
+  // Preserve DOM order so the individual sway animations never restart.
+  branches.forEach(({x,y,z,b,blades},i)=>{
+    const nodes=layers[i].children,h=X(x,z)
+    const t=b<-133?(-133-b)/114:(4-b)/137
+    const anchor=b<-133 ? (1-t)**2*bend+2*t*(1-t)*(2*bend-base)+t*t*tip : 2*t*(1-t)*base+t*t*bend
+    nodes[0].setAttribute('d',`M${threeD?anchor:-5} ${b} Q${h*.64} ${y-6} ${h} ${y}`)
+    blades.forEach(({dx,dy,dz,roll,p,l,w},j)=>{
+      const u=X(dx,dz),px=h+p*u,py=y+p*dy
+      nodes[1+2*j].setAttribute('d',`M${h} ${y}L${px} ${py}`)
+      nodes[2+2*j].setAttribute('transform',`matrix(${X(-dy,roll)*w/30} ${dx*w/30} ${-u*l/120} ${-dy*l/120} ${px} ${py})`)
     })
   })
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let rotation=.24,lastFrame=0,threeD=true
+let rotation=0,lastFrame=null,threeD=true
+function resetClock(){lastFrame=null}
+document.addEventListener('visibilitychange',resetClock)
+reduced.addEventListener('change',resetClock)
 $('dimension').onclick=()=>{
+  resetClock()
   threeD=!threeD
   $('dimension').textContent=threeD?'3D':'2D'
   $('dimension').setAttribute('aria-pressed',String(threeD))
   project(threeD?rotation:0)
 }
 function turn(now){
-  if(threeD && !reduced.matches && now-lastFrame>=33){
-    rotation+=Math.min(80,now-lastFrame)*2*pi/96000
+  if(threeD && !document.hidden && !reduced.matches){
+    if(lastFrame===null)lastFrame=now
+    rotation=(rotation+(now-lastFrame)*2*pi/96000)%(2*pi)
     project(rotation)
     lastFrame=now
   }
